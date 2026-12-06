@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "db:seed": "node scripts/seed-content.js"
+    "db:seed": "node scripts/seed-content.js",
+    "admin:reset": "node scripts/reset-admin-password.js"
   },
   "engines": {
     "node": ">=20"
