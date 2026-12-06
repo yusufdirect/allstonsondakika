@@ -32,6 +32,23 @@ export async function initDb() {
       body TEXT NOT NULL,
       PRIMARY KEY (article_id, locale)
     );
+    CREATE TABLE IF NOT EXISTS photos (
+      id TEXT PRIMARY KEY,
+      image BYTEA NOT NULL,
+      touched_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS article_photos (
+      article_id BIGINT NOT NULL,
+      locale TEXT NOT NULL,
+      sequence INTEGER NOT NULL,
+      text_offset INTEGER NOT NULL CHECK (text_offset >= 0),
+      photo_id TEXT NOT NULL REFERENCES photos(id),
+      caption TEXT NOT NULL,
+      alt TEXT NOT NULL,
+      PRIMARY KEY (article_id, locale, sequence),
+      FOREIGN KEY (article_id, locale) REFERENCES article_translations(article_id, locale) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS article_photos_photo_idx ON article_photos(photo_id);
     CREATE TABLE IF NOT EXISTS slug_aliases (
       slug TEXT PRIMARY KEY,
       article_id BIGINT NOT NULL REFERENCES articles(id) ON DELETE CASCADE

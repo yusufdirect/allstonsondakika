@@ -7,8 +7,9 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import session from 'express-session';
 import helmet from 'helmet';
-import { CATEGORIES, validatePost } from './content.js';
+import { CATEGORIES, PHOTO_ID, validatePost } from './content.js';
 import { initDb, pool, withTransaction } from './db.js';
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, claimPhotos, preparePhoto, readPhoto, savePlacements, selectPlacements, storePhoto } from './photos.js';
 import { bootstrapAdmins, seedContent } from './seed.js';
 import { adminListView, articleView, deleteConfirmView, homeView, loginView, notFoundView, postFormView } from './views.js';
 
@@ -22,10 +23,11 @@ app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: {
   directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), 'img-src': ["'self'", 'data:', 'https:'] }
 } }));
-app.use(express.urlencoded({ extended: false, limit: '128kb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 app.use('/images', express.static(path.join(root, 'images'), { maxAge: '1d' }));
 app.get('/style.css', (_, res) => res.sendFile(path.join(root, 'style.css')));
+app.get('/article-editor.js', (_, res) => res.sendFile(path.join(root, 'public', 'article-editor.js')));
 app.get('/allstonsondakika.png', (_, res) => res.sendFile(path.join(root, 'allstonsondakika.png')));
 
 const PgStore = ConnectPgSimple(session);
@@ -38,7 +40,7 @@ app.use(session({
 const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 const csrf = (req) => req.session.csrf ??= crypto.randomBytes(32).toString('hex');
 function checkCsrf(req, res, next) {
-  const a = Buffer.from(String(req.body._csrf ?? ''));
+  const a = Buffer.from(String(req.get('X-CSRF-Token') ?? req.body?._csrf ?? ''));
   const b = Buffer.from(String(req.session.csrf ?? ''));
   if (!a.length || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(403).send('Invalid form token.');
   next();
@@ -48,6 +50,33 @@ function requireAdmin(req, res, next) {
   res.set('Cache-Control', 'no-store');
   next();
 }
+
+const photoUpload = express.raw({ type: UPLOAD_TYPES, limit: MAX_UPLOAD_BYTES, inflate: false });
+app.post('/admin/photos', requireAdmin, checkCsrf, (req, res, next) => {
+  if (!req.is(UPLOAD_TYPES)) return res.status(415).json({ error: 'Choose a JPEG, PNG or WebP photo.' });
+  photoUpload(req, res, (error) => {
+    if (error?.status === 413) return res.status(413).json({ error: 'Choose a photo of 16 MB or less.' });
+    if (error) return next(error);
+    next();
+  });
+}, wrap(async (req, res) => {
+  let photo;
+  try {
+    photo = await preparePhoto(req.body);
+  } catch {
+    return res.status(422).json({ error: 'This photo could not be read. Choose a JPEG, PNG or WebP up to 64 megapixels.' });
+  }
+  await storePhoto(pool, photo);
+  res.status(201).json({ id: photo.id });
+}));
+
+app.get('/media/photos/:id', wrap(async (req, res) => {
+  const admin = Boolean(req.session.adminId);
+  const bytes = PHOTO_ID.test(req.params.id) && await readPhoto(pool, req.params.id, admin);
+  if (!bytes) return res.set('Cache-Control', 'no-store').sendStatus(404);
+  res.set('Cache-Control', admin ? 'private, no-store' : 'public, no-cache').vary('Cookie')
+    .set('ETag', `"${req.params.id}"`).type('image/webp').send(bytes);
+}));
 
 app.get('/health', wrap(async (_, res) => {
   await pool.query('SELECT 1');
@@ -74,10 +103,14 @@ app.get('/:locale(tr|en)/', wrap(async (req, res) => {
 app.get('/:locale(tr|en)/articles/:slug', wrap(async (req, res) => {
   const { locale, slug } = req.params;
   res.cookie('site_locale', locale, { sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 365 * 24 * 60 * 60 * 1000 });
-  const result = await pool.query(`SELECT a.*, t.title, t.summary, t.body FROM articles a
+  const result = await pool.query(`SELECT a.*, t.title, t.summary, t.body, ${selectPlacements} AS photos FROM articles a
     JOIN article_translations t ON t.article_id=a.id AND t.locale=$1
     WHERE a.slug=$2 AND a.status='published' AND a.deleted_at IS NULL AND t.title<>''`, [locale, slug]);
-  if (result.rows.length) return res.send(articleView(result.rows[0], locale));
+  if (result.rows.length) {
+    const article = result.rows[0];
+    article.photos = article.photos.filter(photo => photo.locale === locale);
+    return res.send(articleView(article, locale));
+  }
   const alias = await pool.query('SELECT a.slug FROM slug_aliases s JOIN articles a ON a.id=s.article_id WHERE s.slug=$1 AND a.deleted_at IS NULL', [slug]);
   if (alias.rows.length) return res.redirect(301, `/${locale}/articles/${encodeURIComponent(alias.rows[0].slug)}`);
   res.status(404).send(notFoundView(locale));
@@ -113,7 +146,7 @@ app.get('/admin', requireAdmin, wrap(async (req, res) => {
 
 app.get('/admin/posts/new', requireAdmin, (req, res) => res.send(postFormView({}, csrf(req))));
 async function loadPost(id) {
-  const result = await pool.query(`SELECT a.*, to_char(a.article_date,'YYYY-MM-DD') AS date,
+  const result = await pool.query(`SELECT a.*, to_char(a.article_date,'YYYY-MM-DD') AS date, ${selectPlacements} AS photos,
     tr.title AS title_tr, tr.summary AS summary_tr, tr.body AS body_tr,
     en.title AS title_en, en.summary AS summary_en, en.body AS body_en
     FROM articles a
@@ -125,15 +158,25 @@ async function loadPost(id) {
 app.get('/admin/posts/:id(\\d+)/edit', requireAdmin, wrap(async (req, res) => {
   const post = await loadPost(req.params.id);
   if (!post) return res.sendStatus(404);
-  res.send(postFormView({ ...post, image: post.image_url }, csrf(req)));
+  res.send(postFormView({ ...post, image: post.image_url }, csrf(req), [], post.photos));
 }));
 app.get('/admin/posts/:id(\\d+)/preview/:locale(tr|en)', requireAdmin, wrap(async (req, res) => {
   const post = await loadPost(req.params.id);
   if (!post) return res.sendStatus(404);
   const locale = req.params.locale;
   const article = { ...post, title: post[`title_${locale}`], summary: post[`summary_${locale}`], body: post[`body_${locale}`] };
-  res.send(articleView(article, locale));
+  article.photos = post.photos.filter(photo => photo.locale === locale);
+  res.send(articleView(article, locale, true));
 }));
+app.post('/admin/posts/preview/:locale(tr|en)', requireAdmin, checkCsrf, (req, res) => {
+  const { data } = validatePost(req.body);
+  const locale = req.params.locale;
+  const edition = data[locale];
+  const validDate = /^\d{4}-\d\d-\d\d$/.test(data.date) && Number.isFinite(Date.parse(data.date));
+  const article = { ...edition, slug: data.slug, article_date: validDate ? data.date : new Date(),
+    category: data.category, image_url: data.image, photos: edition.photos.filter(p => PHOTO_ID.test(p.id)) };
+  res.send(articleView(article, locale, true));
+});
 app.get('/admin/posts/:id(\\d+)/delete', requireAdmin, wrap(async (req, res) => {
   const post = await loadPost(req.params.id);
   if (!post) return res.sendStatus(404);
@@ -145,6 +188,7 @@ async function savePost(req, res, existing = null) {
   if (errors.length) return res.status(400).send(postFormView({ ...req.body, id: existing?.id, date: req.body.date }, csrf(req), errors));
   try {
     await withTransaction(async (client) => {
+      await claimPhotos(client, data);
       const collision = await client.query('SELECT id FROM articles WHERE slug=$1 UNION SELECT article_id AS id FROM slug_aliases WHERE slug=$1', [data.slug]);
       if (collision.rows.some((row) => String(row.id) !== String(existing?.id ?? ''))) {
         const error = new Error('This slug is already in use.'); error.code = 'SLUG_TAKEN'; throw error;
@@ -168,10 +212,14 @@ async function savePost(req, res, existing = null) {
         await client.query(`INSERT INTO article_translations (article_id,locale,title,summary,body) VALUES ($1,$2,$3,$4,$5)
           ON CONFLICT (article_id,locale) DO UPDATE SET title=EXCLUDED.title,summary=EXCLUDED.summary,body=EXCLUDED.body`,
           [id, locale, t.title, t.summary, t.body]);
+        await savePlacements(client, id, locale, t.photos);
       }
     });
     return res.redirect(303, '/admin?saved=1');
   } catch (error) {
+    if (error.code === 'PHOTO_MISSING') {
+      return res.status(400).send(postFormView({ ...req.body, id: existing?.id }, csrf(req), [error.message]));
+    }
     if (error.code === 'SLUG_TAKEN' || error.code === '23505') {
       return res.status(400).send(postFormView({ ...req.body, id: existing?.id, date: req.body.date }, csrf(req), ['This slug is already in use.']));
     }

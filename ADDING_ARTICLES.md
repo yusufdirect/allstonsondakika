@@ -1,5 +1,15 @@
 # Adding Articles
 
+## Publish from the editor
+
+Open [the editor](https://allstonsondakika.com/admin) and select **Make a post**. Paste the text into each language edition. Place the cursor between paragraphs, click **Insert photo**, and choose a JPEG, PNG, or WebP file up to 16 MB.
+
+To use the same photo in the other edition, select it under **Photos in this article**. Each edition has its own placement, caption or credit, and alt text. **Choose cover photo** sets the image for the homepage and article header.
+
+Use **Preview TR** or **Preview EN** to see your current edits before saving. Choose **Draft** to continue editing later, or **Published** when both editions are ready.
+
+## Original static site
+
 To add a new article:
 
 1. Copy `articles/article-template.html` to a new file in `articles/`.

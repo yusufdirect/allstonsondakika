@@ -296,6 +296,25 @@ body > main > article p,
 
 .article-text {
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.inline-photo {
+  margin: 1.5rem 0;
+}
+
+.inline-photo img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.inline-photo figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font: 14px/1.5 Helvetica, Arial, sans-serif;
+  overflow-wrap: anywhere;
 }
 
 .language-switch {
@@ -375,6 +394,48 @@ body > main > article p,
 .table-scroll { overflow-x: auto; }
 .admin-shell table { width: 100%; border-collapse: collapse; background: var(--surface); font: 14px/1.5 Helvetica, Arial, sans-serif; }
 .admin-shell th, .admin-shell td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; }
+
+.admin-shell [hidden] { display: none !important; }
+.body-editor, .body-parts, .cover-field, .editor-photo, .photo-upload {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cover-field { align-content: start; }
+.editor-toolbar, .photo-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.publish-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.editor-toolbar strong, .photo-picker label { font: 700 14px/1.4 Helvetica, Arial, sans-serif; }
+.editor-toolbar button, .cover-field button, .photo-actions button, .photo-picker button, .publish-actions button[formaction] {
+  width: fit-content;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.editor-photo { margin: 0; padding: 12px; border: 1px solid var(--line); background: var(--page); }
+.editor-photo img, .cover-preview { display: block; max-width: 100%; max-height: 200px; margin-inline: auto; }
+.photo-actions { justify-content: flex-start; }
+.photo-actions button:last-child { margin-left: auto; }
+.photo-actions button:disabled { opacity: 0.4; cursor: default; }
+.photo-picker {
+  width: min(460px, calc(100% - 28px));
+  max-height: 85vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+}
+.photo-picker::backdrop { background: rgb(25 23 20 / 50%); }
+.photo-picker h2 { border: 0; margin: 0; padding: 0; }
+.photo-picker h3 { font-size: 18px; }
+.photo-upload { margin: 20px 0 6px; }
+.photo-picker small, .photo-picker [role=status] { color: var(--muted); font: 14px/1.5 Helvetica, Arial, sans-serif; }
+.photo-picker [role=status]:empty { display: none; }
+.photo-picker section { margin-top: 20px; }
+.photo-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.photo-choices button { width: 100%; min-width: 0; padding: 6px; overflow-wrap: anywhere; }
+.photo-choices img { display: block; width: 100%; height: 64px; margin-bottom: 5px; object-fit: contain; }
 
 .site-footer {
   padding: 22px 0 36px;
