@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit';
 import session from 'express-session';
 import helmet from 'helmet';
 import { CATEGORIES, PHOTO_ID, validatePost } from './content.js';
+import { registerMilyoner23 } from './milyoner23.js';
 import { initDb, pool, withTransaction } from './db.js';
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, claimPhotos, preparePhoto, readPhoto, savePlacements, selectPlacements, storePhoto } from './photos.js';
 import { bootstrapAdmins, seedContent } from './seed.js';
@@ -29,6 +30,8 @@ app.use('/images', express.static(path.join(root, 'images'), { maxAge: '1d' }));
 app.get('/style.css', (_, res) => res.sendFile(path.join(root, 'style.css')));
 app.get('/article-editor.js', (_, res) => res.sendFile(path.join(root, 'public', 'article-editor.js')));
 app.get('/allstonsondakika.png', (_, res) => res.sendFile(path.join(root, 'allstonsondakika.png')));
+
+registerMilyoner23(app);
 
 const PgStore = ConnectPgSimple(session);
 app.use(session({
