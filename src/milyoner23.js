@@ -36,7 +36,7 @@ export function registerMilyoner23(app, encrypted = process.env.MILYONER23_DATA)
     const input = req.body?.code;
     if (typeof input !== 'string' || input.length > 64) return res.sendStatus(401);
     const code = input.replace(/[\s-]/g, '').toUpperCase();
-    if (!/^[A-Z0-9]{16}$/.test(code)) return res.sendStatus(401);
+    if (!/^[A-Z0-9]{14,64}$/.test(code)) return res.sendStatus(401);
 
     // 16-byte salt | 12-byte IV | 16-byte GCM tag | encrypted gzip JSON
     let payload;

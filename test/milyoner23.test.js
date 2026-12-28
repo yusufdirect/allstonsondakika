@@ -12,10 +12,10 @@ const fixture = { people: [{ name: 'Synthetic Classmate', answers: {
 } }] };
 const code = 'TEST2345TEST6789';
 
-function encryptFixture() {
+function encryptFixture(gameCode = code) {
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', scryptSync(code, salt, 32), iv);
+  const cipher = createCipheriv('aes-256-gcm', scryptSync(gameCode, salt, 32), iv);
   const data = cipher.update(gzipSync(JSON.stringify(fixture)));
   const tail = cipher.final();
   return Buffer.concat([salt, iv, cipher.getAuthTag(), data, tail]).toString('base64');
@@ -62,6 +62,13 @@ test('only the shared code unlocks the roster, ignoring case, spaces and hyphens
   const body = await request('/unlock', 200, ' test-2345 TeSt-6789 ');
   assert.deepEqual(JSON.parse(body), fixture);
   await request('/unlock', 401, 'TEST-2345-TEST-6788');
+});
+
+test('a rotated 14-letter game code works in lowercase and rejects the old code', async t => {
+  const request = await preview(t, encryptFixture('SAMPLEPLAYCODE'));
+  await request('/unlock', 401, code);
+  const body = await request('/unlock', 200, 'sampleplaycode');
+  assert.deepEqual(JSON.parse(body), fixture);
 });
 
 test('milyoner23 stays locked without a configured game', async t => {
