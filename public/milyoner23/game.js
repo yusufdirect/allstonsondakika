@@ -29,7 +29,12 @@ const getPool=k=>pool().filter(p=>p.answers[k]);
 const values=k=>[...new Set(getPool(k).map(p=>p.answers[k]))];
 let mode='university',roundSize=10,screen='entry',queue=[],step=0,answers=[],locked=false,options=[];
 const approx=n=>String(n).padStart(2,'0');
-function useScreen(key){stopRaceClock();screen=key;window.scrollTo(0,0)}
+function useScreen(key) {
+  stopRaceClock();
+  screen = key;
+  $('#viewBoard').hidden = !['competition','home','done'].includes(key);
+  window.scrollTo(0,0);
+}
 function skyline(){
  const windows=Array.from({length:19},(_,i)=>`<path d="M${90+i*12} 217v12" stroke="#e5d7b6" stroke-width="5"/>`).join('');
  let ropes='';for(let i=0;i<106;i+=7){let a=72+1.35*i-.0128*i*i;ropes+=`<path d="M${353+i} ${a}V137" stroke="#455e70" stroke-width=".75"/>`}
@@ -120,10 +125,71 @@ function endRound(){
  <div class="flex" style="justify-content:center">${wrong.length?'<button class="primary" data-do="missed">Retry missed questions</button>':''}<button class="${wrong.length?'outline':'primary'}" data-do="go">Play again</button><button class="outline" data-do="home">Change mode</button></div></section>`
 }
 
-// All timing, scoring, and the optional display name stay in this tab.
+// Each unlocked tab gets temporary access. Guest runs never call these endpoints.
+let access = '';
+let latestRun = '';
 let race = null;
 let raceClock = null;
-let nickname = '';
+const dateLabel = value => new Date(value).toLocaleDateString('en-GB',
+  {day:'numeric', month:'short', year:'numeric', timeZone:'Europe/Istanbul'});
+async function boardApi(path, body) {
+  const response = await fetch('/minigames/milyoner23/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + access, ...(body ? {'Content-Type':'application/json'} : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'omit', cache: 'no-store', redirect: 'error',
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw Object.assign(new Error('Game request failed'), {status:response.status});
+  return response.json();
+}
+function boardProblem(error) {
+  if (error.status === 401 || error.status === 403) return 'Your session expired. Reload the page and enter the class code again.';
+  if (error.status === 429) return 'Too many attempts. Try again in five minutes.';
+  return 'Couldn’t reach the leaderboard. Check your connection and try again.';
+}
+
+function boardTable(runs) {
+  if (!runs.length) return `<div class="emptyBoard">
+    ${trophy}<h3>No ranked runs yet</h3>
+    <p class="muted">Play with a nickname to put the first score on the board.</p>
+    <button class="primary" data-do="compete">Play competitive ${icon('arrow')}</button></div>`;
+  return `<table class="standings" aria-label="Top 10 competitive runs">
+    <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Date</th><th scope="col">Points</th></tr></thead>
+    <tbody>${runs.map((row,i)=>`<tr class="${row.id === latestRun?'myRun':''}">
+      <td><span class="place">${i+1}</span></td>
+      <th scope="row"><bdi>${clean(row.name)}</bdi>${row.id === latestRun?'<small>Your latest run</small>':''}</th>
+      <td><time datetime="${clean(row.playedAt)}">${dateLabel(row.playedAt)}</time></td>
+      <td>${pointsText(row.score)}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+let backFromBoard = null;
+async function showBoard() {
+  if (screen !== 'board') {
+    backFromBoard = screen === 'results' ? competitionResults : screen === 'home' ? home : competitionHome;
+  }
+  useScreen('board');
+  root.innerHTML = `<section class="boardWrap">
+    <div class="line"><button class="quiet" data-do="backBoard">${icon('back')} ${backFromBoard===competitionResults?'Scorecard':'Back to play'}</button>
+      <button class="quiet" data-do="board">Refresh</button></div>
+    <div class="card boardCard">
+      <header class="boardTitle">
+        <div><div class="eyebrow">RC ’23 &nbsp; / &nbsp; Leaderboard</div><h2>Top 10 runs</h2></div>
+        ${trophy}
+      </header>
+      <div id="standings" aria-live="polite"><p class="boardNote">Loading scores…</p></div>
+      <p class="caption boardNote">Dates use Istanbul time. Earlier runs win ties.</p>
+    </div>
+  </section>`;
+  const panel = $('#standings');
+  try {
+    const {runs} = await boardApi('leaderboard');
+    panel.innerHTML = boardTable(runs);
+  } catch (error) {
+    panel.innerHTML = `<p class="boardNote" role="alert">${boardProblem(error)}</p>`;
+  }
+}
 const playerPool = () => people.filter(p => p.answers?.country && p.answers.university && !p.tentative);
 const pointsText = n => n.toLocaleString('en-US');
 const secondsText = ms => (ms / 1000).toFixed(1) + 's';
@@ -141,32 +207,74 @@ function stopRaceClock() {
 function competitionHome() {
   useScreen('competition');
   race = null;
-  const ready = playerPool().length >= 15;
   root.innerHTML = `<section class="card start">${poster()}
     <div class="menu contest">
       ${gameTabs(true)}
       <div><h2>15 classmates.<br>30 guesses.</h2>
-      <p class="muted">Guess the country, then the university for each name. Only standard answers count.</p></div>
-      <div class="rules">
-        <div><b>100 pts</b> per correct answer</div>
-        <div><b>+50 max</b> for speed, dropping by 5 per second</div>
-        <div><b>+50 max</b> for a streak, adding 10 per previous hit</div>
-        <p class="caption">A miss or skip resets your streak. Each guess has its own clock. Take your time between names.</p>
-      </div>
-      <label class="sm">Name on scorecard <span class="caption">(optional)</span>
-        <input id="nickname" autocomplete="off" maxlength="28" placeholder="Your nickname" value="${clean(nickname)}">
-      </label>
-      <div><button class="primary wide" data-do="race" ${ready?'':'disabled'}>Start competitive round ${icon('arrow')}</button>
-        <p class="caption">${ready?'Screenshot your result to share it. Scores stay on this device.':'Add at least 15 standard entries with a country and university.'}</p>
+      <p class="muted">Guess the country, then the university for each name.</p></div>
+      <details class="raceRules">
+        <summary>How scoring works</summary>
+        <div class="rules">
+          <div><b>100 pts</b> per correct answer</div>
+          <div><b>+50 max</b> for speed, dropping by 5 per second</div>
+          <div><b>+50 max</b> for a streak, adding 10 per previous hit</div>
+          <p class="caption">A miss or skip resets your streak. Each guess has its own clock. Take your time between names.</p>
+        </div>
+      </details>
+      <div class="joinGame">
+        <label for="nickname" class="sm">Nickname for this run</label>
+        <input id="nickname" autocomplete="off" maxlength="28" placeholder="Enter a nickname" aria-describedby="rankInfo joinError">
+        <p id="rankInfo" class="caption">Ranked runs save your nickname, points and date. The class can see the top 10.</p>
+        <p id="joinError" role="alert" class="wrong" hidden></p>
+        <button class="primary wide" id="ranked" data-do="ranked">Play ranked ${icon('arrow')}</button>
+        <button class="guest" data-do="guest">Play as guest <span>Private score</span></button>
       </div>
     </div>
   </section>`;
+  $('#nickname').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      $('#ranked').click();
+    }
+  });
 }
-function startCompetition() {
+async function startCompetition(ranked) {
+  if (screen !== 'competition') return;
   const pool = playerPool();
-  if (pool.length < 15) return competitionHome();
-  nickname = ($('#nickname')?.value ?? nickname).trim().slice(0,28);
-  race = { players: shuffle(pool).slice(0,15), index: 0, phase: 'country', options: [],
+  const input = $('#nickname');
+  const name = ranked ? input.value.normalize('NFC').trim().replace(/\s+/g,' ') : '';
+  const error = $('#joinError');
+  const submit = $('#ranked');
+  let run, players;
+  if (ranked) {
+    if (submit.disabled) return;
+    if (!/[\p{L}\p{N}]/u.test(name) || !/^[\p{L}\p{M}\p{N} ._’'-]{1,28}$/u.test(name)) {
+      error.textContent = 'Enter a nickname with letters or numbers, or play as a guest.';
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+    error.hidden = true;
+    submit.disabled = true;
+    input.disabled = true;
+    submit.textContent = 'Starting…';
+    try {
+      const ticket = await boardApi('runs', {name});
+      if (!submit.isConnected) return;
+      run = ticket.run;
+      players = ticket.order.map(i=>pool[i]);
+    } catch (e) {
+      submit.disabled = false;
+      input.disabled = false;
+      submit.innerHTML = `Play ranked ${icon('arrow')}`;
+      error.textContent = boardProblem(e);
+      error.hidden = false;
+      return;
+    }
+  } else {
+    players = shuffle(pool).slice(0,15);
+  }
+  race = { players, run, name, index: 0, phase: 'country', options: [],
     log: [], streak: 0, best: 0, total: 0 };
   useScreen('race');
   askCompetition();
@@ -235,6 +343,10 @@ function pickCompetition(i) {
   } else {
     race.phase = 'review';
     reviewCompetition();
+    if (race.index === 14) {
+      race.date = new Date();
+      if (race.run) finishRanked(race);
+    }
   }
 }
 function reviewCompetition() {
@@ -258,17 +370,51 @@ function continueCompetition() {
   race.phase = 'country';
   askCompetition();
 }
+function saveMessage(state) {
+  if (!state.run) return 'Guest run · Your score stays on this device.';
+  if (state.saving) return 'Saving your ranked run…';
+  if (state.error) return `${state.error} <button class="quiet" data-do="retryScore">Retry save</button>`;
+  return state.rank ? `Saved · #${state.rank} on the leaderboard when you finished.`
+    : 'Ranked run saved. This score is outside the top 10.';
+}
+async function finishRanked(state) {
+  if (!state.run || state.log.length !== 30 || state.saving || state.saved) return;
+  state.saving = true;
+  state.error = '';
+  const notify = () => {
+    if (screen === 'results' && state === race) $('#saveStatus').innerHTML = saveMessage(state);
+  };
+  notify();
+  try {
+    const pool = playerPool();
+    const choices = {};
+    for (const k of ['country','university']) {
+      choices[k] = [...new Set(pool.map(p => p.answers[k]))];
+    }
+    const answers = state.log.map(({kind,selected,ms})=>({ pick: choices[kind].indexOf(selected), ms }));
+    const result = await boardApi('runs/finish', {run:state.run, answers});
+    state.saved = true;
+    latestRun = result.id;
+    state.rank = result.runs.findIndex(row => row.id === result.id) + 1;
+    if (state.rank) state.date = result.runs[state.rank - 1].playedAt;
+  } catch (error) {
+    state.error = boardProblem(error);
+  } finally {
+    state.saving = false;
+    notify();
+  }
+}
 function competitionResults() {
   useScreen('results');
   const sum = key => race.log.reduce((v,a)=>v+a[key],0);
   const hits = race.log.filter(a=>a.correct);
   const countries = hits.filter(a=>a.kind==='country').length;
-  const stamp = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const stamp = dateLabel(race.date);
   root.innerHTML = `<section class="scoreWrap">
    <div class="card scoreCard">
     <div class="line"><strong class="resultBrand">milyoner23</strong><span class="mini">RC ’23 · ${stamp}</span></div>
     <div class="prize">${trophy} Competitive · 15 names</div>
-    ${nickname?`<h2>${clean(nickname)}</h2>`:''}
+    <h2><bdi>${clean(race.name || "Guest")}</bdi></h2>
     <div class="score">${pointsText(race.total)} <small>pts</small></div>
     <div class="statGrid">
       <div><b>${hits.length}/30</b>Correct</div>
@@ -280,9 +426,9 @@ function competitionResults() {
     <div class="scoreLine"><span>Speed bonus</span><b>+${pointsText(sum('speed'))}</b></div>
     <div class="scoreLine"><span>Streak bonus</span><b>+${pointsText(sum('bonus'))}</b></div>
    </div>
-   <p class="muted">Take a screenshot for the leaderboard. Nothing was sent.</p>
-   <div class="flex"><button class="primary" data-do="race">Play again</button>
-     <button class="outline" data-do="compete">Menu</button></div>
+   <p class="muted" id="saveStatus" role="status">${saveMessage(race)}</p>
+   <div class="flex"><button class="primary" data-do="board">${trophy} Leaderboard</button>
+     <button class="outline" data-do="compete">Play again</button></div>
   </section>`;
   window.scrollTo(0,0);
 }
@@ -293,7 +439,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.mode){mode=b.dataset.mode;home();return}
  if(b.dataset.size){roundSize=Number(b.dataset.size);home();return}
  if(b.dataset.answer!=null){answer(Number(b.dataset.answer));return}
- const actions={home,compete:competitionHome,race:startCompetition,continueRace:continueCompetition,go:()=>start(),missed:()=>start(answers.filter(v=>!v.hit).map(v=>v.p)),skip:()=>answer(-1),next};
+ const actions={home,compete:competitionHome,ranked:()=>startCompetition(true),guest:()=>startCompetition(false),
+   board:showBoard,backBoard:()=>backFromBoard(),retryScore:()=>finishRanked(race),continueRace:continueCompetition,go:()=>start(),missed:()=>start(answers.filter(v=>!v.hit).map(v=>v.p)),skip:()=>answer(-1),next};
  actions[b.dataset.do]?.()
 });
 document.addEventListener('change',e=>{
@@ -356,6 +503,7 @@ entry.addEventListener('submit', async event => {
     }
     const data = await result.json();
     if (!Array.isArray(data.people) || !data.people.length) throw new Error('Empty game');
+    access = result.headers.get('X-Game-Token');
     people = data.people;
     input.value = '';
     $('#private').hidden = true;

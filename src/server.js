@@ -31,7 +31,7 @@ app.get('/style.css', (_, res) => res.sendFile(path.join(root, 'style.css')));
 app.get('/article-editor.js', (_, res) => res.sendFile(path.join(root, 'public', 'article-editor.js')));
 app.get('/allstonsondakika.png', (_, res) => res.sendFile(path.join(root, 'allstonsondakika.png')));
 
-registerMilyoner23(app);
+registerMilyoner23(app, process.env.MILYONER23_DATA, {pool, secret: process.env.SESSION_SECRET});
 
 const PgStore = ConnectPgSimple(session);
 app.use(session({

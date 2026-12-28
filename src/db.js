@@ -6,6 +6,13 @@ export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
 export async function initDb() {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS milyoner23_runs (
+      id UUID PRIMARY KEY,
+      name VARCHAR(28) NOT NULL,
+      score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 5850),
+      played_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS milyoner23_top_runs ON milyoner23_runs (score DESC, played_at ASC, id ASC);
     CREATE TABLE IF NOT EXISTS admins (
       id BIGSERIAL PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,

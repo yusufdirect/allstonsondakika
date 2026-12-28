@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import rateLimit from 'express-rate-limit';
+import { registerBoard } from './milyoner23-board.js';
 
 const deriveKey = promisify(scrypt);
 const base = '/minigames/milyoner23';
@@ -10,7 +11,7 @@ const asset = name => fileURLToPath(new URL('../public/milyoner23/' + name, impo
 
 // The service stores only an encrypted game pack. The shared code is the key
 // material. Neither the code nor any class records belong in the repository.
-export function registerMilyoner23(app, encrypted = process.env.MILYONER23_DATA) {
+export function registerMilyoner23(app, encrypted = process.env.MILYONER23_DATA, board) {
   const pack = Buffer.from(encrypted || '', 'base64');
   app.use(base, (_req, res, next) => {
     res.set({
@@ -49,9 +50,12 @@ export function registerMilyoner23(app, encrypted = process.env.MILYONER23_DATA)
       return res.sendStatus(401);
     }
     try {
-      return res.type('json').send(gunzipSync(payload, { maxOutputLength: 256 * 1024 }));
+      const json = gunzipSync(payload, { maxOutputLength: 256 * 1024 });
+      if (issueToken) res.set('X-Game-Token', issueToken(JSON.parse(json).people));
+      return res.type('json').send(json);
     } catch {
       return res.sendStatus(503);
     }
   });
+  const issueToken = board ? registerBoard(app, base, pack, board) : null;
 }

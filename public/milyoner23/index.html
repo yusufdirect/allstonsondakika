@@ -14,7 +14,10 @@
 <header class="mast">
  <div class="brand"><svg viewBox="0 0 50 55" class="insignia" aria-hidden="true"><path fill="#122f47" d="M2 2H48V29Q47 43 25 54Q3 43 2 29Z"/><path fill="none" stroke="#f8edd7" d="M6 6H44V29Q42 41 25 49Q8 41 6 29Z"/><path fill="#de6650" d="M7 8H43V13H7Z"/><text x="25" y="34" text-anchor="middle" font-size="21" font-family="Georgia,serif" font-weight="bold" fill="#fff4d3">23</text></svg><div><strong>milyoner23</strong><small>ROBERT COLLEGE</small></div></div>
  <span id="private" class="caption"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Class access</span>
- <button id="lock" class="quiet" hidden>Lock game</button>
+ <div class="gameNav">
+  <button id="viewBoard" data-do="board" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 21V10h6v11m0 0V4h8v17m0 0v-8h6v8M1 21h22"/></svg> Leaderboard</button>
+  <button id="lock" class="quiet" aria-label="Lock game" hidden>Lock<span> game</span></button>
+ </div>
 </header>
 <main id="root">
  <section class="card start">
@@ -23,7 +26,7 @@
    <div>
     <p class="eyebrow">RC ’23 &nbsp; / &nbsp; Class quiz</p>
     <h2>How well do you<br>know your class?</h2>
-    <p class="muted">Compete across 15 classmates or practice by university, city or country.</p>
+    <p class="muted">Play for a spot in the class top 10 or play privately as a guest.</p>
    </div>
    <div>
     <label class="sm" for="code">Game code</label>
