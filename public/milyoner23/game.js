@@ -70,11 +70,32 @@ function skyline(){
 
 const poster = () => `<div class="poster"><div class="type"><div class="eyebrow">ROBERT COLLEGE &nbsp; / &nbsp; İSTANBUL</div><h1>Class of <em>’23</em></h1></div>${skyline()}<div class="tape"><span class="mini">The Bosphorus</span><span class="mini">Arnavutköy &nbsp; ◇ &nbsp; 2023</span></div></div>`;
 
+// Only the unlocked menus include the publication links and credits.
+function menuPoster() {
+  return `<div class="menuPoster">
+    ${poster()}
+    <aside class="publication" lang="tr" aria-label="Allston Son Dakika">
+      <div class="followLinks">
+        <a href="https://www.instagram.com/allston_son_dakika/" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.5" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+          <span>Bizi Instagram’da takip edin<strong>@allston_son_dakika</strong></span>
+        </a>
+        <a href="https://allstonsondakika.com/" target="_blank" rel="noopener noreferrer">
+          ${icon('country')}
+          <span>Web sitemizi takip edin<strong>allstonsondakika.com</strong></span>
+        </a>
+      </div>
+      <p><strong>Allston Son Dakika</strong> — Bir Allston Robert Kolejliler Cemiyeti hareketi</p>
+      <p class="byline" lang="en">By SST OE and YT</p>
+    </aside>
+  </div>`;
+}
+
 function home(){
  useScreen('home');const num=getPool(mode).length;
  const max=Math.min(roundSize,num),extra=extrasFor(mode);
  root.innerHTML=`<section class="card start">
- ${poster()}
+ ${menuPoster()}
  <div class="menu">${gameTabs(false)}<div><h2>How well do you<br>know your class?</h2><p class="muted" style="margin-top:11px">Guess the first undergraduate destination.</p></div>
  <div class="modes">${Object.entries(choices).map(([k,t])=>`<button class="mode" data-mode="${k}" aria-pressed="${mode===k}">${icon(k)}<span>${t[0]}</span><span class="caption">${k==='university'?count(pool().length,'classmate'):k==='city'?count(values(k).length,'campus city','campus cities'):count(values(k).length,'country','countries')}</span></button>`).join('')}</div>
  <div><div class="line"><span class="sm">Questions</span><div class="sizes">${[5,10,20,9999].map(z=>`<button data-size="${z}" ${z>num&&z!==9999?'disabled':''} aria-pressed="${z===roundSize&&z<num||z===9999&&roundSize>=num}">${z===9999?'All':z}</button>`).join('')}</div></div>
@@ -207,7 +228,7 @@ function stopRaceClock() {
 function competitionHome() {
   useScreen('competition');
   race = null;
-  root.innerHTML = `<section class="card start">${poster()}
+  root.innerHTML = `<section class="card start">${menuPoster()}
     <div class="menu contest">
       ${gameTabs(true)}
       <div><h2>15 classmates.<br>30 guesses.</h2>

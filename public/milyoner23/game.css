@@ -205,3 +205,54 @@ h3{font-size:25px}
  .standings tr>:last-child{width:55px;padding-right:8px}
  .standings time{font-size:11px}
 }
+
+.menuPoster{display:flex;flex-direction:column;border-right:var(--stroke);min-width:0}
+.menuPoster .poster{flex:1;border:0}
+.publication{background:#f4f0e6;text-align:center;padding:0 18px 14px}
+.followLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 0;border-bottom:1px solid #c7c8bd;margin-bottom:12px}
+.followLinks a{display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;text-decoration:none;color:var(--muted);font-size:12px;line-height:1.45}
+.followLinks a+a{border-left:1px solid #c7c8bd}
+.followLinks svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;color:var(--coral)}
+.followLinks a+a svg{color:var(--blue)}
+.followLinks strong{display:block;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.followLinks a:is(:hover,:focus-visible) strong{text-decoration:underline;text-underline-offset:3px;color:var(--blue)}
+.publication p{font:italic 15px/1.35 var(--serif);text-wrap:balance}
+.publication .byline{font:600 11px/1.4 var(--mono);letter-spacing:.7px;margin-top:5px;color:var(--muted)}
+@media(min-width:801px) and (max-height:860px){
+ .shell:has(.menuPoster) .mast{min-height:70px}
+ main:has(.menuPoster){padding-block:16px}
+ .menuPoster .type{padding-top:20px}
+ .menuPoster h1{font-size:clamp(46px,6.8vh,55px);margin:8px 0 0}
+ .menuPoster .tape{padding-block:9px}
+ .followLinks{padding-block:10px;margin-bottom:8px}
+ .publication{padding-bottom:10px}
+ .menuPoster+.menu{gap:15px;padding-block:24px}
+}
+@media(max-width:800px){
+ .menuPoster{border:0;border-bottom:1px solid #c7c8bd}
+ .menuPoster .poster{flex:auto}
+}
+@media(max-width:960px) and (min-width:801px),(max-width:480px){
+ .publication{padding:0 8px 10px}
+ .followLinks{margin-bottom:8px;padding:6px 0}
+ .followLinks a{flex-direction:column;gap:3px;text-align:center;font-size:11px;padding:4px 2px}
+ .followLinks strong{font-size:13px}
+ .followLinks svg{width:19px;height:19px}
+ .publication p{font-size:14px}
+ .publication .byline{margin-top:3px}
+}
+@media(max-width:360px){
+ .followLinks strong{font-size:12px}
+ .followLinks a{font-size:10px}
+}
+@media(max-width:480px){
+ main:has(.menuPoster){padding-block:10px}
+ .menuPoster .type{min-height:125px;padding-top:12px}
+ .menuPoster .skyline{max-width:min(59%,214px);right:-9px}
+ .menuPoster+.contest{padding:13px 15px;gap:10px}
+ .contest h2{margin-bottom:5px;font-size:27px}
+ .contest .muted{font-size:13px}
+ .contest .raceRules summary{padding:8px 0}
+ .contest .guest{margin-top:7px}
+ .contest #rankInfo{margin-bottom:3px}
+}
