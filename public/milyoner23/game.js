@@ -70,11 +70,12 @@ function skyline(){
 
 const poster = () => `<div class="poster"><div class="type"><div class="eyebrow">ROBERT COLLEGE &nbsp; / &nbsp; İSTANBUL</div><h1>Class of <em>’23</em></h1></div>${skyline()}<div class="tape"><span class="mini">The Bosphorus</span><span class="mini">Arnavutköy &nbsp; ◇ &nbsp; 2023</span></div></div>`;
 
-// Only the unlocked menus include the publication links and credits.
 function menuPoster() {
-  return `<div class="menuPoster">
-    ${poster()}
-    <aside class="publication" lang="tr" aria-label="Allston Son Dakika">
+  return `<div class="menuPoster">${poster()}${publication()}</div>`;
+}
+
+function publication() {
+  return `<aside class="publication" lang="tr" aria-label="Allston Son Dakika">
       <div class="followLinks">
         <a href="https://www.instagram.com/allston_son_dakika/" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.5" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>
@@ -87,8 +88,7 @@ function menuPoster() {
       </div>
       <p><strong>Allston Son Dakika</strong> — Bir Allston Robert Kolejliler Cemiyeti hareketi</p>
       <p class="byline" lang="en">By SST OE and YT</p>
-    </aside>
-  </div>`;
+    </aside>`;
 }
 
 function home(){
@@ -142,6 +142,7 @@ function endRound(){
  root.innerHTML=`<section class="center card quizCard"><p class="eyebrow">RC ’23 &nbsp; / &nbsp; ${choices[mode][0]}</p>
  <div class="score">${score}<small style="font-size:.47em;color:var(--muted)"> / ${total}</small></div><h2>${score===total?'Full marks!':score*2>=total?'Nice work!':'Worth another round?'}</h2>
  ${answers.some(v=>v.p.tentative)?`<p class="muted" style="margin-top:10px">${count(answers.filter(v=>v.p.tentative).length,'question')} scored against tentative answers.</p>`:''}
+ ${publication()}
  <div class="recap">${wrong.map(v=>`<div class="review"><b>${clean(v.p.name)}</b><div><strong>${v.p.tentative?'Tentative · ':''}${clean(v.key)}</strong><p class="caption">${v.selected==='Skipped'?'Skipped':'You chose '+clean(v.selected)}</p></div></div>`).join('')}</div>
  <div class="flex" style="justify-content:center">${wrong.length?'<button class="primary" data-do="missed">Retry missed questions</button>':''}<button class="${wrong.length?'outline':'primary'}" data-do="go">Play again</button><button class="outline" data-do="home">Change mode</button></div></section>`
 }
@@ -446,6 +447,7 @@ function competitionResults() {
     <div class="scoreLine"><span>Correct answers</span><b>${pointsText(sum('base'))}</b></div>
     <div class="scoreLine"><span>Speed bonus</span><b>+${pointsText(sum('speed'))}</b></div>
     <div class="scoreLine"><span>Streak bonus</span><b>+${pointsText(sum('bonus'))}</b></div>
+    ${publication()}
    </div>
    <p class="muted" id="saveStatus" role="status">${saveMessage(race)}</p>
    <div class="flex"><button class="primary" data-do="board">${trophy} Leaderboard</button>

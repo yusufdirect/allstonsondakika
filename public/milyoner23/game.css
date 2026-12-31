@@ -104,7 +104,7 @@ h3{font-size:25px}
 .scoreWrap{max-width:510px;margin:0 auto;text-align:center}
 .scoreWrap .muted{font-size:13px;margin:20px 0 14px}
 .scoreWrap .flex{justify-content:center}
-.scoreCard{padding:23px 30px 25px;background:linear-gradient(#dfeef0,transparent 47%),var(--white);border-top:6px solid var(--ink)}
+.scoreCard{--inset:30px;padding:23px var(--inset) 0;background:linear-gradient(#dfeef0,transparent 38%),var(--white);border-top:6px solid var(--ink)}
 .resultBrand{font:700 24px/1 var(--serif);letter-spacing:-1px}
 .scoreCard .mini{letter-spacing:.5px}
 .scoreCard h2{font-size:26px;overflow-wrap:anywhere;line-height:1.15}
@@ -127,7 +127,7 @@ h3{font-size:25px}
  .raceStats{margin-bottom:10px;font-size:11px}
  .racePrompt{font-size:14px;margin-top:10px}
  .pair strong{font-size:16px}.pair b{font-size:18px}
- .scoreCard{padding:16px}
+ .scoreCard{--inset:16px;padding-top:16px}
  .resultBrand{font-size:20px}
  .scoreCard .mini{font-size:10px}
  .scoreCard .score{margin:6px 0 14px}
@@ -255,4 +255,27 @@ h3{font-size:25px}
  .contest .raceRules summary{padding:8px 0}
  .contest .guest{margin-top:7px}
  .contest #rankInfo{margin-bottom:3px}
+}
+
+/* Keep the credit strip inside the scorecard when players crop a screenshot. */
+.scoreCard .publication{border-top:1px solid #b6c5c9;margin:14px calc(-1 * var(--inset)) 0}
+.quizCard .publication{max-width:510px;margin:18px auto 0;border-block:1px solid #c7c8bd}
+.scoreCard .followLinks,.quizCard .followLinks{padding-block:9px;margin-bottom:8px}
+.scoreCard .publication,.quizCard .publication{padding-bottom:10px}
+@media(max-width:560px){
+ .scoreCard .followLinks,.quizCard .followLinks{padding-block:4px}
+ .scoreCard .publication,.quizCard .publication{padding-inline:6px}
+ .scoreCard .publication{margin-top:10px}
+ .quizCard .publication{margin-inline:-14px}
+ .scoreWrap .muted{margin:13px 0 10px}
+}
+@media(max-height:700px){
+ main:has(.scoreWrap){padding-block:8px}
+ .scoreCard{padding-top:10px}
+ .scoreCard .prize{margin:9px 0 5px}
+ .scoreCard h2{font-size:22px}
+ .scoreCard .score{margin:4px 0 9px;font-size:50px}
+ .scoreCard .scoreLine{padding-block:1px}
+ .scoreCard .resultSplit{margin:9px 0 6px;padding-block:7px}
+ .scoreCard .followLinks{padding-block:4px;margin-bottom:6px}
 }
